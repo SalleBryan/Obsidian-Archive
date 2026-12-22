@@ -5,6 +5,7 @@ from aws_cdk import (
     Duration,
     RemovalPolicy,
     CfnOutput,
+    Tags,
     aws_lambda as _lambda,
     aws_lambda_event_sources as lambda_events,
     aws_apigateway as apigw,
@@ -13,6 +14,8 @@ from aws_cdk import (
     aws_logs as logs,
 )
 from constructs import Construct
+
+from red_rising_cdk import PROJECT
 
 # Super-admin allowlist shared with the frontend (frontend/src/config/adminConfig.json).
 _ADMIN_CONFIG_PATH = os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "src", "config", "adminConfig.json")
@@ -50,6 +53,7 @@ class ObsidianApiStack(Stack):
         **kwargs
     ) -> None:
         super().__init__(scope, construct_id, **kwargs)
+        Tags.of(self).add("Project", PROJECT)
 
         def n(base: str) -> str:
             return base if stage == "prod" else f"{base}-{stage}"

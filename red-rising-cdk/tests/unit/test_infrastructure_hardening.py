@@ -200,3 +200,26 @@ class TestErrorResponsesAreReadableByBrowsers:
         for rtype, params in self._gateway_responses(api).items():
             assert "gatewayresponse.header.Access-Control-Allow-Credentials" not in params, \
                 f"{rtype} pairs an echoed origin with credentials"
+
+
+class TestCostTracking:
+    def test_budget_counts_only_this_project_and_no_credits(self, stacks):
+        data, _ = stacks
+        (budget,) = _resources(data, "AWS::Budgets::Budget").values()
+        spec = budget["Properties"]["Budget"]
+        assert spec["BudgetLimit"] == {"Amount": 20, "Unit": "USD"}
+        assert spec["CostFilters"] == {"TagKeyValue": ["user:Project$Obsidian"]}
+        assert spec["CostTypes"]["IncludeCredit"] is False
+        assert spec["CostTypes"]["IncludeRefund"] is False
+
+    @pytest.mark.parametrize("kind", [
+        "AWS::DynamoDB::Table", "AWS::S3::Bucket", "AWS::SQS::Queue", "AWS::Lambda::Function",
+    ])
+    def test_resources_carry_the_tag_the_budget_filters_on(self, stacks, kind):
+        found = {name: r for t in stacks for name, r in _resources(t, kind).items()}
+        assert found
+        untagged = [
+            name for name, r in found.items()
+            if {"Key": "Project", "Value": "Obsidian"} not in r["Properties"].get("Tags", [])
+        ]
+        assert untagged == []
