@@ -4,6 +4,7 @@ from aws_cdk import (
     Duration,
     RemovalPolicy,
     CfnOutput,
+    Tags,
     aws_dynamodb as dynamodb,
     aws_sqs as sqs,
     aws_lambda as _lambda,
@@ -19,11 +20,14 @@ from aws_cdk import (
 )
 from constructs import Construct
 
+from red_rising_cdk import PROJECT
+
 
 class ObsidianDataStack(Stack):
 
     def __init__(self, scope: Construct, construct_id: str, stage: str = "prod", **kwargs) -> None:
         super().__init__(scope, construct_id, **kwargs)
+        Tags.of(self).add("Project", PROJECT)
 
         # Physical resource names stay exactly as they are today when stage is
         # "prod" (the default) - nothing about the live stack changes. Passing
@@ -355,10 +359,10 @@ class ObsidianDataStack(Stack):
         )
         dlq_messages_alarm.add_alarm_action(cw_actions.SnsAction(dlq_alert_topic))
 
-        # AWS Budgets tracks total account spend, not per-stack spend - so this
-        # is only created once (on the prod deploy) to avoid two overlapping
-        # budgets fighting over the same account-wide cost data when a dev
-        # stage stack is also deployed.
+        # Counts only what carries this project's tag, in every stage, so it is
+        # created once, on the prod deploy. The Project tag has to be an active
+        # cost allocation tag in Billing, or the budget reads zero. Credits and
+        # refunds are left out because they would hide the spend.
         if stage == "prod":
             budgets.CfnBudget(
                 self, "ObsidianMonthlyBudget",
@@ -366,6 +370,10 @@ class ObsidianDataStack(Stack):
                     budget_type="COST",
                     time_unit="MONTHLY",
                     budget_limit=budgets.CfnBudget.SpendProperty(amount=20, unit="USD"),
+                    cost_types=budgets.CfnBudget.CostTypesProperty(
+                        include_credit=False, include_refund=False,
+                    ),
+                    cost_filters={"TagKeyValue": [f"user:Project${PROJECT}"]},
                 ),
                 notifications_with_subscribers=[
                     budgets.CfnBudget.NotificationWithSubscribersProperty(
