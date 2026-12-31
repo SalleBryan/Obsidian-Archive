@@ -32,6 +32,12 @@ ALLOWED_ORIGINS = [
     "http://localhost:5173",
 ]
 
+# What the whole API takes before it refuses the rest. Its busiest hour is a
+# handful of requests, so this leaves room to spare and bounds what a flood costs.
+REQUESTS_A_SECOND = 10
+REQUESTS_AT_ONCE = 40
+
+
 class ObsidianApiStack(Stack):
 
     def __init__(
@@ -235,8 +241,8 @@ class ObsidianApiStack(Stack):
             rest_api_name=n("obsidian-archive-api"),
             deploy_options=apigw.StageOptions(
                 stage_name="prod",
-                throttling_rate_limit=50,
-                throttling_burst_limit=100,
+                throttling_rate_limit=REQUESTS_A_SECOND,
+                throttling_burst_limit=REQUESTS_AT_ONCE,
             ),
             default_cors_preflight_options=apigw.CorsOptions(
                 allow_origins=ALLOWED_ORIGINS,
