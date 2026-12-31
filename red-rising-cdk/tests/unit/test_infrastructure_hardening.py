@@ -97,8 +97,8 @@ class TestApiExposure:
             settings = s["Properties"].get("MethodSettings")
             assert settings, f"{name} has no method settings, so no throttle"
             for entry in settings:
-                assert entry.get("ThrottlingRateLimit"), f"{name} has no rate limit"
-                assert entry.get("ThrottlingBurstLimit"), f"{name} has no burst limit"
+                assert entry.get("ThrottlingRateLimit") == 10, f"{name} has the wrong rate limit"
+                assert entry.get("ThrottlingBurstLimit") == 40, f"{name} has the wrong burst limit"
 
     def test_preflight_does_not_allow_every_origin(self, stacks):
         _, api = stacks
